@@ -2,75 +2,51 @@ package me.peanut.hydrogen.ui.ingame;
 
 import com.darkmagician6.eventapi.EventTarget;
 import me.peanut.hydrogen.events.EventUpdate;
-import me.peanut.hydrogen.font.FontHelper;
 import me.peanut.hydrogen.module.Category;
 import me.peanut.hydrogen.module.Info;
 import me.peanut.hydrogen.module.Module;
-import me.peanut.hydrogen.Hydrogen;
 import me.peanut.hydrogen.settings.Setting;
-import me.peanut.hydrogen.ui.ingame.components.Watermark;
 import me.peanut.hydrogen.ui.ingame.style.Style;
 import me.peanut.hydrogen.ui.ingame.style.styles.Classic;
 import me.peanut.hydrogen.ui.ingame.style.styles.New;
 import me.peanut.hydrogen.ui.ingame.style.styles.Tephra;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 
 @Info(name = "HUD", description = "The overlay", category = Category.Gui)
 public class HUD extends Module {
 
-    public Style style;
-
-    // this module basically only exists to have general settings, also to disable the hud alltogether
+    private final Setting selectedStyle = new Setting("Style", this, "New", new ArrayList<>(Arrays.asList("Classic", "New", "Tephra")));
+    private String appliedStyle;
+    public Style style = new New();
 
     public HUD() {
-        ArrayList<String> style = new ArrayList<>();
-        style.add("Classic");
-        style.add("New");
-        style.add("Tephra");
-        ArrayList<String> time = new ArrayList<>();
-        time.add("24H");
-        time.add("12H");
-
-        addSetting(new Setting("Time Format", this, "24H", time));
-        addSetting(new Setting("Style", this, "New", style));
-        this.style = new New();
+        addSetting(new Setting("Time Format", this, "24H", new ArrayList<>(Arrays.asList("24H", "12H"))));
+        addSetting(selectedStyle);
     }
 
     @EventTarget
-    public void onUpdate(EventUpdate e) {
-        this.updateStyles();
-    }
-
-    public void updateStyles() {
-        switch(h2.settingsManager.getSettingByName(this, "Style").getMode()) {
+    public void onUpdate(EventUpdate event) {
+        String mode = selectedStyle.getMode();
+        if (mode.equals(appliedStyle)) {
+            return;
+        }
+        boolean applyDefaults = h2.firstStart || appliedStyle != null;
+        switch (mode) {
             case "Classic":
-
-                // background = false
-                // color = white
-                Classic.sortModules();
-                Classic.loadSettings();
-                h2.hud.style = new Classic();
+                if (applyDefaults) Classic.loadSettings();
+                style = new Classic();
                 break;
             case "Tephra":
-
-                // background = true
-                // color = rainbow
-
-                Classic.sortModules();
-                Tephra.loadSettings();
-                h2.hud.style = new Tephra();
+                if (applyDefaults) Tephra.loadSettings();
+                style = new Tephra();
                 break;
-            case "New":
-
-                // background = true
-                // outline = true
-                // color = rainbow
-
-                New.sortModules();
-                New.loadSettings();
-                h2.hud.style = new New();
+            default:
+                if (applyDefaults) New.loadSettings();
+                style = new New();
                 break;
         }
+        appliedStyle = mode;
     }
 }

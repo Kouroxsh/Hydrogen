@@ -2,12 +2,12 @@ package me.peanut.hydrogen.file.files;
 
 import com.google.gson.*;
 import me.peanut.hydrogen.Hydrogen;
-import me.peanut.hydrogen.module.Module;
 import me.peanut.hydrogen.ui.clickgui.ClickGui;
 import me.peanut.hydrogen.ui.clickgui.component.Frame;
 
 import java.io.*;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Created by peanut on 05/01/2022
@@ -22,7 +22,7 @@ public class ClickGuiConfig {
 
 
     public void saveConfig() {
-        try {
+        try (PrintWriter printWriter = new PrintWriter(new FileWriter(this.clickGuiFile))) {
             final JsonObject jsonObject = new JsonObject();
             for (Frame frame : ClickGui.frames) {
                 JsonObject jsonMod = new JsonObject();
@@ -31,33 +31,50 @@ public class ClickGuiConfig {
                 jsonMod.addProperty("open", frame.isOpen());
                 jsonObject.add(frame.category.name(), jsonMod);
             }
-            final PrintWriter printWriter = new PrintWriter(new FileWriter(this.clickGuiFile));
+            JsonArray favorites = new JsonArray();
+            for (String name : Hydrogen.getClient().clickgui.favoriteNames()) {
+                favorites.add(new JsonPrimitive(name));
+            }
+            jsonObject.add("favorites", favorites);
             Gson gson = new GsonBuilder().setPrettyPrinting().create();
             printWriter.println(gson.toJson(jsonObject));
-            printWriter.close();
-        } catch (Exception e) {
+        } catch (IOException e) {
             e.printStackTrace();
         }
     }
 
     public void loadConfig() {
-        try {
+        if (!clickGuiFile.isFile()) {
+            return;
+        }
+        try (BufferedReader reader = new BufferedReader(new FileReader(this.clickGuiFile))) {
             JsonParser jsonParser = new JsonParser();
-            JsonElement jsonElement = jsonParser.parse(new BufferedReader(new FileReader(this.clickGuiFile)));
-            if(jsonElement instanceof JsonNull) {
+            JsonElement jsonElement = jsonParser.parse(reader);
+            if (!jsonElement.isJsonObject()) {
                 return;
             }
-            JsonObject jsonObject = (JsonObject) jsonElement;
+            JsonObject jsonObject = jsonElement.getAsJsonObject();
             for (Frame frame : ClickGui.frames) {
-                if(!jsonObject.has(frame.category.name())) {
+                JsonElement panel = jsonObject.get(frame.category.name());
+                if (panel == null || !panel.isJsonObject()) {
                     continue;
                 }
-                JsonObject jsonPanel = jsonObject.getAsJsonObject(frame.category.name());
-                frame.setX(jsonPanel.get("posX").getAsInt());
-                frame.setY(jsonPanel.get("posY").getAsInt());
-                frame.setOpen(jsonPanel.get("open").getAsBoolean());
+                JsonElement open = panel.getAsJsonObject().get("open");
+                if (open != null && open.isJsonPrimitive() && open.getAsJsonPrimitive().isBoolean()) {
+                    frame.setOpen(open.getAsBoolean());
+                }
             }
-        } catch (IOException e) {
+            List<String> names = new ArrayList<>();
+            JsonElement favorites = jsonObject.get("favorites");
+            if (favorites != null && favorites.isJsonArray()) {
+                for (JsonElement name : favorites.getAsJsonArray()) {
+                    if (name.isJsonPrimitive() && name.getAsJsonPrimitive().isString()) {
+                        names.add(name.getAsString());
+                    }
+                }
+            }
+            Hydrogen.getClient().clickgui.loadFavorites(names);
+        } catch (IOException | JsonParseException e) {
             e.printStackTrace();
         }
     }

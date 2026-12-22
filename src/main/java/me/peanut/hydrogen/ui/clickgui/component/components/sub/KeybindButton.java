@@ -1,87 +1,112 @@
 package me.peanut.hydrogen.ui.clickgui.component.components.sub;
 
+import me.peanut.hydrogen.Hydrogen;
 import me.peanut.hydrogen.font.FontHelper;
+import me.peanut.hydrogen.ui.clickgui.ClickGui;
+import me.peanut.hydrogen.ui.clickgui.component.Component;
+import me.peanut.hydrogen.ui.clickgui.component.components.Button;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.settings.GameSettings;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
-import me.peanut.hydrogen.Hydrogen;
-import me.peanut.hydrogen.ui.clickgui.component.Component;
-import me.peanut.hydrogen.ui.clickgui.component.components.Button;
-
-import java.awt.*;
+import java.awt.Color;
 
 public class KeybindButton extends Component {
 
-	private boolean hovered;
-	private boolean binding;
-	private final Button parent;
-	private int offset;
-	private int x;
-	private int y;
-	
-	public KeybindButton(Button button, int offset) {
-		this.parent = button;
-		this.x = button.parent.getX() + button.parent.getWidth();
-		this.y = button.parent.getY() + button.offset;
-		this.offset = offset;
-	}
-	
-	@Override
-	public void setOff(int newOff) {
-		offset = newOff;
-	}
-	
-	@Override
-	public void renderComponent() {
+    private final Button parent;
+    private boolean hovered;
+    private boolean binding;
+    private int pendingKey = Keyboard.KEY_NONE;
+    private int offset;
 
-		int c1 = new Color(17, 17, 17, 140).getRGB(); // 0x88111111
-		int c3 = new Color(34, 34, 34, 140).getRGB(); // 0x88222222
+    public KeybindButton(Button button, int offset) {
+        this.parent = button;
+        this.offset = offset;
+    }
 
-		Gui.drawRect(parent.parent.getX() + 2, parent.parent.getY() + offset, parent.parent.getX() + (parent.parent.getWidth() * 1), parent.parent.getY() + offset + 12, hovered ? 0x99000000 : 0x88000000);
-		Gui.drawRect(parent.parent.getX(), parent.parent.getY() + offset, parent.parent.getX() + 2, parent.parent.getY() + offset + 12, c1);
-		GL11.glPushMatrix();
-		GL11.glScalef(0.75f,0.75f, 0.75f);
+    @Override
+    public void setOff(int newOff) {
+        offset = newOff;
+    }
 
-		if (Hydrogen.getClient().settingsManager.getSettingByName("Font Type").getMode().equalsIgnoreCase("TTF")) {
-			Color c = new Color(255, 255, 255);
-			FontHelper.verdana.drawStringWithShadow(this.hovered ? "§7" + (binding ? "Binding... | Unbind: RMB" : "Keybind") : binding ? "Binding... | Unbind: RMB" : "Keybind", (parent.parent.getX() + 7) * 1.3333333333f, (parent.parent.getY() + offset + 2) * 1.3333333333f, c);
-			FontHelper.verdana.drawStringWithShadow((binding ? "" : "§l" + (Keyboard.getKeyName(this.parent.mod.getKeybind()))), (parent.parent.getX() + 86) * 1.3333333333f - FontHelper.verdana.getStringWidth("§l" + Keyboard.getKeyName(this.parent.mod.getKeybind())), (parent.parent.getY() + offset + 2) * 1.3333333333f, c);
-		} else {
-			Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(this.hovered ? "§7" + (binding ? "Binding... | Unbind: RMB" : "Keybind") : binding ? "Binding... | Unbind: RMB" : "Keybind", (parent.parent.getX() + 7) * 1.3333333333f, (parent.parent.getY() + offset + 2) * 1.3333333333f + 2, -1);
-			Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow((binding ? "" : "§l" + (Keyboard.getKeyName(this.parent.mod.getKeybind()))), (parent.parent.getX() + 86) * 1.3333333333f - Minecraft.getMinecraft().fontRendererObj.getStringWidth("§l" + Keyboard.getKeyName(this.parent.mod.getKeybind())), (parent.parent.getY() + offset + 2) * 1.3333333333f + 2, -1);
-		}
+    @Override
+    public void renderComponent() {
+        int x = parent.parent.getX();
+        int y = parent.parent.getY() + offset;
+        int right = x + parent.parent.getWidth();
+        Gui.drawRect(x, y, x + 2, y + 12, 0x88111111);
+        Gui.drawRect(x + 2, y, right, y + 12, hovered ? 0x99000000 : 0x88000000);
 
-		GL11.glPopMatrix();
-	}
-	
-	@Override
-	public void updateComponent(int mouseX, int mouseY) {
-		this.hovered = isMouseOnButton(mouseX, mouseY);
-		this.y = parent.parent.getY() + offset;
-		this.x = parent.parent.getX();
-	}
-	
-	@Override
-	public void mouseClicked(int mouseX, int mouseY, int button) {
-		if(isMouseOnButton(mouseX, mouseY) && button == 0 && this.parent.open) {
-			this.binding = !this.binding;
-		} else if(button == 1 && this.binding) {
-			this.parent.mod.unbindKeyBind();
-			this.binding = false;
-		}
-	}
-	
-	@Override
-	public void keyTyped(char typedChar, int key) {
-		if(this.binding) {
-			this.parent.mod.setKeyBind(key);
-			this.binding = false;
-		}
-	}
-	
-	public boolean isMouseOnButton(int x, int y) {
-		return x > this.x && x < this.x + 88 && y > this.y && y < this.y + 12;
-	}
+        String label = binding ? (pendingKey == Keyboard.KEY_NONE ? "Press a key" : "Press again") : "Keybind";
+        String value = binding ? "" : GameSettings.getKeyDisplayString(parent.mod.getKeybind());
+        GL11.glPushMatrix();
+        try {
+            GL11.glScalef(0.75F, 0.75F, 1);
+            float left = (x + 7) / 0.75F;
+            float end = (right - 2) / 0.75F;
+            float baseline = (y + 2) / 0.75F;
+            if ("TTF".equalsIgnoreCase(Hydrogen.getClient().settingsManager.getSettingByName("Font Type").getMode())) {
+                FontHelper.verdana.drawStringWithShadow(label, left, baseline, Color.WHITE);
+                FontHelper.verdana.drawStringWithShadow(value, end - FontHelper.verdana.getStringWidth(value), baseline, Color.WHITE);
+            } else {
+                FontRenderer font = Minecraft.getMinecraft().fontRendererObj;
+                font.drawStringWithShadow(label, left, baseline + 2, -1);
+                font.drawStringWithShadow(value, end - font.getStringWidth(value), baseline + 2, -1);
+            }
+        } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
+    @Override
+    public void updateComponent(int mouseX, int mouseY) {
+        hovered = isMouseOnButton(mouseX, mouseY);
+    }
+
+    @Override
+    public void mouseClicked(int mouseX, int mouseY, int button) {
+        if (parent.open && isMouseOnButton(mouseX, mouseY)) {
+            if (button == 0) {
+                binding = !binding;
+                pendingKey = Keyboard.KEY_NONE;
+                return;
+            }
+            if (button == 1) {
+                parent.mod.unbindKeyBind();
+            }
+        }
+        cancelInput();
+    }
+
+    @Override
+    public void cancelInput() {
+        binding = false;
+        pendingKey = Keyboard.KEY_NONE;
+    }
+
+    @Override
+    public void keyTyped(char typedChar, int key) {
+        if (!binding || key == Keyboard.KEY_NONE || Keyboard.isRepeatEvent()) {
+            return;
+        }
+        ClickGui gui = Hydrogen.getClient().clickgui;
+        String conflict = gui.keyConflict(parent.mod, key);
+        if (conflict != null && pendingKey != key) {
+            pendingKey = key;
+            gui.notifyKeyConflict(GameSettings.getKeyDisplayString(key), conflict);
+            return;
+        }
+        parent.mod.setKeyBind(key);
+        gui.clearKeyNotice();
+        cancelInput();
+    }
+
+    private boolean isMouseOnButton(int x, int y) {
+        int left = parent.parent.getX();
+        int top = parent.parent.getY() + offset;
+        return x >= left && x < left + parent.parent.getWidth() && y >= top && y < top + 12;
+    }
 }

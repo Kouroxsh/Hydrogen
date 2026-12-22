@@ -1,7 +1,6 @@
 package me.peanut.hydrogen.module.modules.player;
 
 import com.darkmagician6.eventapi.EventTarget;
-import me.peanut.hydrogen.Hydrogen;
 import me.peanut.hydrogen.events.EventPacket;
 import me.peanut.hydrogen.events.EventUpdate;
 import me.peanut.hydrogen.module.Category;
@@ -10,14 +9,12 @@ import me.peanut.hydrogen.module.Module;
 import me.peanut.hydrogen.utils.TimeUtils;
 import net.minecraft.network.Packet;
 import net.minecraft.network.play.client.C00PacketKeepAlive;
-import net.minecraft.network.play.client.C16PacketClientStatus;
+import net.minecraft.client.network.NetHandlerPlayClient;
 import me.peanut.hydrogen.settings.Setting;
 
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Created by peanut on 19/12/2021
@@ -27,7 +24,7 @@ public class PingSpoof extends Module {
 
     private final HashMap<Packet<?>, Long> packetsMap;
 
-    private final List<Packet> packetList = new CopyOnWriteArrayList<>();
+    private NetHandlerPlayClient queuedConnection;
 
     public PingSpoof() {
         this.packetsMap = new HashMap<Packet<?>, Long>();
@@ -37,13 +34,27 @@ public class PingSpoof extends Module {
 
     @EventTarget
     public void onPacket(EventPacket event) {
+        if (!(event.getPacket() instanceof C00PacketKeepAlive) || event.isCancelled()) {
+            return;
+        }
         int minDelay = (int) h2.settingsManager.getSettingByName(this, "Min. Delay").getValue();
         int maxDelay = (int) h2.settingsManager.getSettingByName(this, "Max. Delay").getValue();
-        final Packet packet = event.getPacket();
-        if ((packet instanceof C00PacketKeepAlive || packet instanceof C16PacketClientStatus) && !this.packetsMap.containsKey(packet)) {
-            event.setCancelled(true);
-            synchronized (this.packetsMap) {
-                this.packetsMap.put((Packet<?>)packet, System.currentTimeMillis() + TimeUtils.randomDelay(minDelay, maxDelay));
+        if (minDelay < 0 || minDelay > maxDelay) {
+            return;
+        }
+        Packet<?> packet = event.getPacket();
+        synchronized (this.packetsMap) {
+            NetHandlerPlayClient connection = mc.getNetHandler();
+            if (!isEnabled() || connection == null) {
+                return;
+            }
+            if (connection != queuedConnection) {
+                this.packetsMap.clear();
+                queuedConnection = connection;
+            }
+            if (!this.packetsMap.containsKey(packet)) {
+                this.packetsMap.put(packet, System.currentTimeMillis() + TimeUtils.randomDelay(minDelay, maxDelay));
+                event.setCancelled(true);
             }
         }
     }
@@ -52,24 +63,34 @@ public class PingSpoof extends Module {
     public void onUpdate(EventUpdate event) {
         try {
             synchronized (this.packetsMap) {
+                NetHandlerPlayClient connection = mc.getNetHandler();
+                if (connection == null || connection != queuedConnection) {
+                    this.packetsMap.clear();
+                    queuedConnection = null;
+                    return;
+                }
                 final Iterator<Map.Entry<Packet<?>, Long>> iterator = this.packetsMap.entrySet().iterator();
                 while (iterator.hasNext()) {
                     final Map.Entry<Packet<?>, Long> entry = iterator.next();
                     if (entry.getValue() < System.currentTimeMillis()) {
-                        PingSpoof.mc.getNetHandler().addToSendQueue(entry.getKey());
+                        connection.addToSendQueue(entry.getKey());
                         iterator.remove();
                     }
                 }
             }
         }
-        catch (Throwable t) {
+        catch (RuntimeException t) {
             t.printStackTrace();
         }
     }
 
     @Override
     public void onDisable() {
-        this.packetsMap.clear();
+        super.onDisable();
+        synchronized (this.packetsMap) {
+            this.packetsMap.clear();
+            queuedConnection = null;
+        }
     }
 
 }

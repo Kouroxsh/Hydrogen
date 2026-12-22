@@ -4,6 +4,7 @@ import com.darkmagician6.eventapi.EventManager;
 import com.darkmagician6.eventapi.EventTarget;
 import me.peanut.hydrogen.module.modules.combat.*;
 import me.peanut.hydrogen.module.modules.gui.ClickGUI;
+import me.peanut.hydrogen.module.modules.gui.Performance;
 import me.peanut.hydrogen.ui.ingame.components.Hotbar;
 import me.peanut.hydrogen.module.modules.gui.MainMenuModule;
 import me.peanut.hydrogen.module.modules.movement.*;
@@ -40,6 +41,7 @@ public class ModuleManager {
         // hud
 
         add(new HUD());
+        add(new Performance());
         add(new me.peanut.hydrogen.ui.ingame.components.ArrayList());
         add(new Hotbar());
         add(new Info());

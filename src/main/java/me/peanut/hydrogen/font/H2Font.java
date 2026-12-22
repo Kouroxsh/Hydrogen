@@ -128,53 +128,68 @@ public class H2Font {
     }
 
     public void drawChar(char c, float x, float y) throws ArrayIndexOutOfBoundsException {
-        try {
-            this.drawQuad(x, y, this.chars[c].width, this.chars[c].height, this.chars[c].storedX, this.chars[c].storedY, this.chars[c].width, this.chars[c].height);
+        if (c >= this.chars.length) {
+            return;
         }
-        catch (Exception e) {
-            e.printStackTrace();
+        GL11.glBegin(GL11.GL_TRIANGLES);
+        try {
+            this.emitGlyph(this.chars[c], x, y);
+        } finally {
+            GL11.glEnd();
         }
     }
 
-    private void drawQuad(float x, float y, float width, float height, float srcX, float srcY, float srcWidth, float srcHeight) {
-        float renderSRCX = srcX / (float)this.IMAGE_WIDTH;
-        float renderSRCY = srcY / (float)this.IMAGE_HEIGHT;
-        float renderSRCWidth = srcWidth / (float)this.IMAGE_WIDTH;
-        float renderSRCHeight = srcHeight / (float)this.IMAGE_HEIGHT;
-        GL11.glBegin(4);
-        GL11.glTexCoord2f(renderSRCX + renderSRCWidth, renderSRCY);
-        GL11.glVertex2d(x + width, y);
-        GL11.glTexCoord2f(renderSRCX, renderSRCY);
+    private void emitGlyph(IntObject glyph, float x, float y) {
+        float right = x + glyph.width;
+        float bottom = y + glyph.height;
+        float u = (float)glyph.storedX / this.IMAGE_WIDTH;
+        float v = (float)glyph.storedY / this.IMAGE_HEIGHT;
+        float uRight = u + (float)glyph.width / this.IMAGE_WIDTH;
+        float vBottom = v + (float)glyph.height / this.IMAGE_HEIGHT;
+
+        GL11.glTexCoord2f(uRight, v);
+        GL11.glVertex2d(right, y);
+        GL11.glTexCoord2f(u, v);
         GL11.glVertex2d(x, y);
-        GL11.glTexCoord2f(renderSRCX, renderSRCY + renderSRCHeight);
-        GL11.glVertex2d(x, y + height);
-        GL11.glTexCoord2f(renderSRCX, renderSRCY + renderSRCHeight);
-        GL11.glVertex2d(x, y + height);
-        GL11.glTexCoord2f(renderSRCX + renderSRCWidth, renderSRCY + renderSRCHeight);
-        GL11.glVertex2d(x + width, y + height);
-        GL11.glTexCoord2f(renderSRCX + renderSRCWidth, renderSRCY);
-        GL11.glVertex2d(x + width, y);
-        GL11.glEnd();
+        GL11.glTexCoord2f(u, vBottom);
+        GL11.glVertex2d(x, bottom);
+        GL11.glTexCoord2f(u, vBottom);
+        GL11.glVertex2d(x, bottom);
+        GL11.glTexCoord2f(uRight, vBottom);
+        GL11.glVertex2d(right, bottom);
+        GL11.glTexCoord2f(uRight, v);
+        GL11.glVertex2d(right, y);
     }
 
     public void drawString(String text, double x, double y, Color color, boolean shadow) {
         EventText e = new EventText(text);
         EventManager.call(e);
         text = e.getText();
+        if (text == null || text.isEmpty()) {
+            return;
+        }
         x *= 2.0;
         y = y * 2.0 - 2.0;
         GL11.glPushMatrix();
-        GL11.glScaled(0.25, 0.25, 0.25);
-        TextureUtil.bindTexture(this.texID);
-        this.glColor(shadow ? new Color(0.05f, 0.05f, 0.05f, (float)color.getAlpha() / 255.0f) : color);
-        int size = text.length();
-        for (int indexInString = 0; indexInString < size; ++indexInString) {
-            char character = text.charAt(indexInString);
-            if (character >= this.chars.length || character < '\u0000') continue;
-            this.drawChar(character, (float)x, (float)y);
-            x += (this.chars[character].width - this.charOffset);
+        try {
+            GL11.glScaled(0.25, 0.25, 0.25);
+            TextureUtil.bindTexture(this.texID);
+            this.glColor(shadow ? new Color(0.05f, 0.05f, 0.05f, (float)color.getAlpha() / 255.0f) : color);
+            GL11.glBegin(GL11.GL_TRIANGLES);
+            try {
+                for (int index = 0; index < text.length(); ++index) {
+                    char character = text.charAt(index);
+                    if (character >= this.chars.length) continue;
+                    IntObject glyph = this.chars[character];
+                    this.emitGlyph(glyph, (float)x, (float)y);
+                    x += glyph.width - this.charOffset;
+                }
+            } finally {
+                GL11.glEnd();
+            }
+        } finally {
+            GL11.glPopMatrix();
         }
-        GL11.glPopMatrix();
     }
 
 
@@ -189,11 +204,7 @@ public class H2Font {
 
     public int getStringHeight(String text) {
         int lines = 1;
-        char[] arrayOfChar = text.toCharArray();
-        int i = arrayOfChar.length;
-        for (int b = 0; b < i; b = ((byte)(b + 1))) {
-            char c = arrayOfChar[b];
-            if (c != '\n') continue;
+        for (int index = text.indexOf('\n'); index >= 0; index = text.indexOf('\n', index + 1)) {
             ++lines;
         }
         return (this.fontHeight - this.charOffset) / 2 * lines;
@@ -208,12 +219,10 @@ public class H2Font {
         EventManager.call(e);
         text = e.getText();
         int width = 0;
-        char[] arrayOfChar = text.toCharArray();
-        int i = arrayOfChar.length;
-        for (int b = 0; b < i; b = ((byte)(b + 1))) {
-            char c = arrayOfChar[b];
-            if (c >= this.chars.length || c < '\u0000') continue;
-            width += this.chars[c].width - this.charOffset;
+        for (int index = 0; index < text.length(); ++index) {
+            char character = text.charAt(index);
+            if (character >= this.chars.length) continue;
+            width += this.chars[character].width - this.charOffset;
         }
         return width / 2;
     }

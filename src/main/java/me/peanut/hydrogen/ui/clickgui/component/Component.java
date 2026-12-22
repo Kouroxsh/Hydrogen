@@ -23,6 +23,9 @@ public class Component {
 	public void keyTyped(char typedChar, int key) {
 		
 	}
+
+	public void cancelInput() {
+	}
 	
 	public void setOff(int newOff) {
 		

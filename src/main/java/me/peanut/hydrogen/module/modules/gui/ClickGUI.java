@@ -1,6 +1,5 @@
 package me.peanut.hydrogen.module.modules.gui;
 
-import me.peanut.hydrogen.file.files.ClickGuiConfig;
 import me.peanut.hydrogen.module.Category;
 import me.peanut.hydrogen.module.Info;
 import me.peanut.hydrogen.module.Module;
@@ -14,10 +13,9 @@ import java.util.ArrayList;
  * Created by peanut on 03/02/2021
  */
 
-@Info(name = "ClickGUI", description = "The click gui", category = Category.Gui, keybind = Keyboard.KEY_LSHIFT)
+@Info(name = "ClickGUI", description = "Opens the module menu", category = Category.Gui, keybind = Keyboard.KEY_RSHIFT)
 public class ClickGUI extends Module {
 
-    public ClickGui clickgui;
 
     public ClickGUI() {
         ArrayList<String> font = new ArrayList<>();
@@ -49,13 +47,7 @@ public class ClickGUI extends Module {
 
     @Override
     public void onEnable() {
-        if(this.clickgui == null) {
-            this.clickgui = new ClickGui();
-        }
-        ClickGuiConfig clickGuiConfig = new ClickGuiConfig();
-        clickGuiConfig.loadConfig();
-        mc.displayGuiScreen(this.clickgui);
-        toggle();
-        super.onEnable();
+        setDisabled();
+        mc.displayGuiScreen(h2.clickgui);
     }
 }

@@ -49,10 +49,10 @@ public class VisibleButton extends Component {
 		if (Hydrogen.getClient().settingsManager.getSettingByName("Font Type").getMode().equalsIgnoreCase("TTF")) {
 			Color c = new Color(255, 255, 255);
 			FontHelper.verdana.drawStringWithShadow(this.hovered ? "§7Visible" : "Visible", (parent.parent.getX() + 7) * 1.3333333333f, (parent.parent.getY() + offset + 2) * 1.3333333333f, c);
-			FontHelper.verdana.drawStringWithShadow("§l" + mod.isVisible(), (parent.parent.getX() + 86) * 1.3333333333f - FontHelper.verdana.getStringWidth("§l" + mod.visible), (parent.parent.getY() + offset + 2) * 1.3333333333f, c);
+			FontHelper.verdana.drawStringWithShadow("§l" + mod.isVisible(), (parent.parent.getX() + parent.parent.getWidth() - 2) * 1.3333333333f - FontHelper.verdana.getStringWidth("§l" + mod.visible), (parent.parent.getY() + offset + 2) * 1.3333333333f, c);
 		} else {
 			Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(this.hovered ? "§7Visible" : "Visible", (parent.parent.getX() + 7) * 1.3333333333f, (parent.parent.getY() + offset + 2) * 1.3333333333f + 2, -1);
-			Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow("§l" + mod.isVisible(), (parent.parent.getX() + 86) * 1.3333333333f - Minecraft.getMinecraft().fontRendererObj.getStringWidth("§l" + mod.visible), (parent.parent.getY() + offset + 2) * 1.3333333333f + 2, -1);
+			Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow("§l" + mod.isVisible(), (parent.parent.getX() + parent.parent.getWidth() - 2) * 1.3333333333f - Minecraft.getMinecraft().fontRendererObj.getStringWidth("§l" + mod.visible), (parent.parent.getY() + offset + 2) * 1.3333333333f + 2, -1);
 		}
 
 		GL11.glPopMatrix();
@@ -60,9 +60,9 @@ public class VisibleButton extends Component {
 	
 	@Override
 	public void updateComponent(int mouseX, int mouseY) {
-		this.hovered = isMouseOnButton(mouseX, mouseY);
 		this.y = parent.parent.getY() + offset;
 		this.x = parent.parent.getX();
+		this.hovered = isMouseOnButton(mouseX, mouseY);
 	}
 	
 	@Override
@@ -73,6 +73,6 @@ public class VisibleButton extends Component {
 	}
 	
 	public boolean isMouseOnButton(int x, int y) {
-		return x > this.x && x < this.x + 88 && y > this.y && y < this.y + 12;
+		return x >= this.x && x < this.x + parent.parent.getWidth() && y >= this.y && y < this.y + 12;
 	}
 }

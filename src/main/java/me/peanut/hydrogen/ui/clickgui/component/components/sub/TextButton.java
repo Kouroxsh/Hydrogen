@@ -30,7 +30,6 @@ public class TextButton extends Component {
     private float editUpdateTicks;
     private Minecraft mc = Minecraft.getMinecraft();
     private String displayString;
-    private float preClick;
 
     public TextButton(Setting set, Button button, Module mod, int offset) {
         this.set = set;
@@ -94,18 +93,16 @@ public class TextButton extends Component {
 
     @Override
     public void updateComponent(int mouseX, int mouseY) {
-        this.hovered = isMouseOnButton(mouseX, mouseY);
         this.y = parent.parent.getY() + offset;
         this.x = parent.parent.getX();
+        this.hovered = isMouseOnButton(mouseX, mouseY);
     }
 
     @Override
     public void mouseClicked(int mouseX, int mouseY, int button) {
         if(isMouseOnButton(mouseX, mouseY) && button == 0 && this.parent.open) {
-            if(System.currentTimeMillis() - this.preClick <= 250L) {
-                this.isEditing = true;
-            }
-            this.preClick = System.currentTimeMillis();
+            this.displayString = set.getText();
+            this.isEditing = true;
         } else {
             this.isEditing = false;
         }
@@ -114,20 +111,27 @@ public class TextButton extends Component {
     @Override
     public void keyTyped(char typedChar, int key) {
         if(this.isEditing) {
-            if(key == 14) {
+            if(key == org.lwjgl.input.Keyboard.KEY_RETURN) {
+                cancelInput();
+                return;
+            }
+            if(key == org.lwjgl.input.Keyboard.KEY_BACK) {
                 if(this.displayString.length() > 0) {
                     this.displayString = this.displayString.substring(0, this.displayString.length() - 1);
                 }
-                return;
-            }
-            if(ChatAllowedCharacters.isAllowedCharacter(typedChar) || typedChar == '§') {
+            } else if(ChatAllowedCharacters.isAllowedCharacter(typedChar) || typedChar == '§') {
                 this.displayString += typedChar;
             }
             set.setText(this.displayString);
         }
     }
 
+    @Override
+    public void cancelInput() {
+        this.isEditing = false;
+    }
+
     public boolean isMouseOnButton(int x, int y) {
-        return x > this.x && x < this.x + 88 && y > this.y && y < this.y + 12;
+        return x >= this.x && x < this.x + parent.parent.getWidth() && y >= this.y && y < this.y + 12;
     }
 }

@@ -55,10 +55,10 @@ public class SliderButton extends Component {
 		GL11.glScalef(0.75f,0.75f, 0.75f);
 		if(Hydrogen.getClient().settingsManager.getSettingByName("Font Type").getMode().equalsIgnoreCase("TTF")) {
 			FontHelper.verdana.drawStringWithShadow(this.hovered ? "§7" + this.set.getName() + " " : this.set.getName() + " ", (parent.parent.getX() * 1.333333333333f + 9), (parent.parent.getY() + offset + 2) * 1.33333333333333f, Color.white);
-			FontHelper.verdana.drawStringWithShadow(this.hovered ? "§7" + this.set.getValue() : String.valueOf(this.set.getValue()), (parent.parent.getX() + 86) * 1.3333333333f - FontHelper.verdana.getStringWidth(this.hovered ? "§7" + this.set.getValue() : String.valueOf(this.set.getValue())), (parent.parent.getY() + offset + 2) * 1.3333333333f, Color.white);
+			FontHelper.verdana.drawStringWithShadow(this.hovered ? "§7" + this.set.getValue() : String.valueOf(this.set.getValue()), (parent.parent.getX() + parent.parent.getWidth() - 2) * 1.3333333333f - FontHelper.verdana.getStringWidth(this.hovered ? "§7" + this.set.getValue() : String.valueOf(this.set.getValue())), (parent.parent.getY() + offset + 2) * 1.3333333333f, Color.white);
 		} else {
 			Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(this.hovered ? "§7" + this.set.getName() + " " : this.set.getName() + " ", (parent.parent.getX() * 1.333333333333f + 9), (parent.parent.getY() + offset + 2) * 1.33333333333333f + 2, -1);
-			Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(this.hovered ? "§7" + this.set.getValue() : String.valueOf(this.set.getValue()), (parent.parent.getX() + 86) * 1.3333333333f - Minecraft.getMinecraft().fontRendererObj.getStringWidth(this.hovered ? "§7" + this.set.getValue() : String.valueOf(this.set.getValue())), (parent.parent.getY() + offset + 2) * 1.3333333333f + 2, -1);
+			Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(this.hovered ? "§7" + this.set.getValue() : String.valueOf(this.set.getValue()), (parent.parent.getX() + parent.parent.getWidth() - 2) * 1.3333333333f - Minecraft.getMinecraft().fontRendererObj.getStringWidth(this.hovered ? "§7" + this.set.getValue() : String.valueOf(this.set.getValue())), (parent.parent.getY() + offset + 2) * 1.3333333333f + 2, -1);
 		}
 
 		GL11.glPopMatrix();
@@ -71,26 +71,28 @@ public class SliderButton extends Component {
 	
 	@Override
 	public void updateComponent(int mouseX, int mouseY) {
-		this.hovered = isMouseOnButtonD(mouseX, mouseY) || isMouseOnButtonI(mouseX, mouseY);
 		this.y = parent.parent.getY() + offset;
 		this.x = parent.parent.getX();
+		this.hovered = isMouseOnButtonD(mouseX, mouseY) || isMouseOnButtonI(mouseX, mouseY);
 		
-		double diff = Math.min(88, Math.max(0, mouseX - this.x));
+		double width = parent.parent.getWidth();
+		double travel = width - 1;
+		double diff = Math.min(travel, Math.max(0, mouseX - this.x));
 
 		double min = set.getMin();
 		double max = set.getMax();
 		
-		renderWidth = (88) * (set.getValue() - min) / (max - min);
 		
-		if (dragging) {
+		if (dragging && mouseX >= 0) {
 			if (diff == 0) {
 				set.setValue(set.getMin());
 			}
 			else {
-				double newValue = roundToPlace(((diff / 88) * (max - min) + min), 2);
+				double newValue = roundToPlace(((diff / travel) * (max - min) + min), 2);
 				set.setValue(newValue);
 			}
 		}
+		renderWidth = width * (set.getValue() - min) / (max - min);
 	}
 	
 	private static double roundToPlace(double value, int places) {
@@ -104,12 +106,15 @@ public class SliderButton extends Component {
 	
 	@Override
 	public void mouseClicked(int mouseX, int mouseY, int button) {
-		if(isMouseOnButtonD(mouseX, mouseY) && button == 0 && this.parent.open) {
+		if (button == 0 && this.parent.open && (isMouseOnButtonD(mouseX, mouseY) || isMouseOnButtonI(mouseX, mouseY))) {
 			dragging = true;
+			updateComponent(mouseX, mouseY);
 		}
-		if(isMouseOnButtonI(mouseX, mouseY) && button == 0 && this.parent.open) {
-			dragging = true;
-		}
+	}
+
+	@Override
+	public void cancelInput() {
+		dragging = false;
 	}
 	
 	@Override

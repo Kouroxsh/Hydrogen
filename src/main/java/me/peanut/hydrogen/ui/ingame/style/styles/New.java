@@ -20,8 +20,7 @@ import net.minecraft.potion.PotionEffect;
 import java.awt.*;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Comparator;
-import java.util.Iterator;
+import java.util.List;
 
 /**
  * Created by peanut on 18/01/2022
@@ -48,47 +47,6 @@ public class New implements Style {
         }
     }
 
-    public static synchronized void newArrayThread() {
-        new Thread(() -> {
-            while (true) {
-                try {
-                    if (!ReflectionUtil.running.getBoolean(mc)) {
-                        break;
-                    }
-                    long listDelay = (long) Hydrogen.getClient().settingsManager.getSettingByName("List Delay").getValue();
-                    Thread.sleep(listDelay);
-
-                    Iterator<Module> iterator = Hydrogen.getClient().moduleManager.getModules().iterator();
-
-                    while (iterator.hasNext()) {
-                        Module mod = iterator.next();
-                        if (mod.isEnabled()) {
-                            if (mod.getSlideTTF() < FontHelper.sf_l.getStringWidth(mod.getName())) {
-                                mod.setSlideTTF(mod.getSlideTTF() + 1);
-                            }
-
-                        } else if (mod.getSlideTTF() != 0 && !mod.isEnabled()) {
-                            if (mod.getSlideTTF() > 0) {
-                                mod.setSlideTTF(mod.getSlideTTF() - 1);
-                            }
-
-                        }
-                    }
-                } catch (Exception ignored) {
-                }
-            }
-        }, "smooth array ttf font").start();
-    }
-
-    public static void sortModules() {
-        boolean lengthSort = Hydrogen.getClient().settingsManager.getSettingByName("Sorting").getMode().equalsIgnoreCase("Length");
-        if (lengthSort) {
-            Hydrogen.getClient().moduleManager.getModules().sort((m1, m2) -> Integer.compare(FontHelper.sf_l.getStringWidth(m2.getName()), FontHelper.sf_l.getStringWidth(m1.getName())));
-        } else {
-            Hydrogen.getClient().moduleManager.getModules().sort(Comparator.comparing(Module::getName));
-        }
-    }
-
     @Override
     public void drawArrayList() {
         int count = 0;
@@ -96,25 +54,27 @@ public class New implements Style {
         float rbsaturation = (float) Hydrogen.getClient().settingsManager.getSettingByName("Rb. Saturation").getValue();
         float rbcolorcount = (float) Hydrogen.getClient().settingsManager.getSettingByName("Rb. Color Count").getValue();
 
-        for (int i = 0; i < Hydrogen.getClient().moduleManager.getEnabledMods().size(); i++) {
-            ScaledResolution sr = new ScaledResolution(mc);
-            Module mod = Hydrogen.getClient().moduleManager.getEnabledMods().get(i);
-            Module arraylist = Hydrogen.getClient().moduleManager.getModule(ArrayList.class);
-            Color rainbow = ColorUtil.getRainbowColor(rbdelay, rbsaturation, 1, (long) (count * rbcolorcount));
+        ArrayList listModule = Hydrogen.getClient().moduleManager.getModule(ArrayList.class);
+        List<Module> enabledMods = listModule.layout.update(FontHelper.sf_l, false);
+        if (enabledMods.isEmpty()) return;
+        int scaledWidth = new ScaledResolution(mc).getScaledWidth();
+        boolean background = Hydrogen.getClient().settingsManager.getSettingByName(listModule, "Background").isEnabled();
+        boolean outline = Hydrogen.getClient().settingsManager.getSettingByName(listModule, "Outline").isEnabled();
+        String colorMode = Hydrogen.getClient().settingsManager.getSettingByName(listModule, "List Color").getMode();
 
-            boolean background = Hydrogen.getClient().settingsManager.getSettingByName(arraylist, "Background").isEnabled();
-            boolean outline = Hydrogen.getClient().settingsManager.getSettingByName(arraylist, "Outline").isEnabled();
-
+        for (int i = 0; i < enabledMods.size(); i++) {
+            Module mod = enabledMods.get(i);
             int mheight = (count * 11 + i) + 1;
 
-            double rectX = (sr.getScaledWidth() - mod.getSlideTTF() - 5);
-            double rectX2 = rectX + FontHelper.sf_l.getStringWidth((Hydrogen.getClient().moduleManager.getEnabledMods().get(i)).getName()) + 3.0D;
+            double rectX = scaledWidth - mod.getSlideTTF() - 5;
+            double modWidth = listModule.layout.width(mod);
+            double rectX2 = rectX + modWidth + 3.0D;
             double rectY = (1 + i * 12);
             double rectY2 = rectY + FontHelper.sf_l.getFont().getHeight() - 2;
 
             int outlinecolor = 0x80000000;
             Color color = Color.WHITE;
-            switch (Hydrogen.getClient().settingsManager.getSettingByName("List Color").getMode()) {
+            switch (colorMode) {
                 case "White":
                     color = Color.WHITE;
                     break;
@@ -122,7 +82,7 @@ public class New implements Style {
                     color = mod.getColor();
                     break;
                 case "Rainbow":
-                    color = rainbow;
+                    color = ColorUtil.getRainbowColor(rbdelay, rbsaturation, 1, (long) (count * rbcolorcount));
                     break;
             }
 
@@ -143,21 +103,19 @@ public class New implements Style {
                     RenderUtil.rect(rectX - 2.0D, rectY, rectX - 1, rectY2 - 5, outlinecolor);
                 }
 
-                if (i == Hydrogen.getClient().moduleManager.getEnabledMods().size() - 1) {
+                if (i == enabledMods.size() - 1) {
 
                     // bottom arraylist line
 
                     RenderUtil.rect(rectX - 2.0D, rectY2 - 5, rectX2 + 10, rectY2 - 4, outlinecolor);
-                }
-
-                if (i != Hydrogen.getClient().moduleManager.getEnabledMods().size() - 1) {
-                    double modwidth = (FontHelper.sf_l.getStringWidth((Hydrogen.getClient().moduleManager.getEnabledMods().get(i)).getName()));
-                    double mwidthNext = (FontHelper.sf_l.getStringWidth((Hydrogen.getClient().moduleManager.getEnabledMods().get(i + 1)).getName()));
-                    double difference = modwidth - mwidthNext;
-                    if (modwidth < mwidthNext) {
-                        if ((Hydrogen.getClient().moduleManager.getEnabledMods().get(i + 1)).getSlideTTF() < FontHelper.sf_l.getStringWidth((Hydrogen.getClient().moduleManager.getEnabledMods().get(i + 1)).getName()) + 3) {
-                            if ((Hydrogen.getClient().moduleManager.getEnabledMods().get(i)).getSlideTTF() >= FontHelper.sf_l.getStringWidth((Hydrogen.getClient().moduleManager.getEnabledMods().get(i)).getName()) + 3) {
-                                rectX = rectX - (Hydrogen.getClient().moduleManager.getEnabledMods().get(i + 1)).getSlideTTF() + FontHelper.sf_l.getStringWidth((Hydrogen.getClient().moduleManager.getEnabledMods().get(i)).getName()) - difference + 2.0D;
+                } else {
+                    Module nextModule = enabledMods.get(i + 1);
+                    double nextWidth = listModule.layout.width(nextModule);
+                    double difference = modWidth - nextWidth;
+                    if (modWidth < nextWidth) {
+                        if (nextModule.getSlideTTF() < nextWidth + 3) {
+                            if (mod.getSlideTTF() >= modWidth + 3) {
+                                rectX = rectX - nextModule.getSlideTTF() + modWidth - difference + 2.0D;
                             }
                         }
                     }
@@ -166,10 +124,10 @@ public class New implements Style {
             }
 
             if (background) {
-                RenderUtil.rect(sr.getScaledWidth() - mod.getSlideTTF() - 6, 1 + i * 12, sr.getScaledWidth(), i * 12 + 13, 0x66000000);
+                RenderUtil.rect(scaledWidth - mod.getSlideTTF() - 6, 1 + i * 12, scaledWidth, i * 12 + 13, 0x66000000);
             }
 
-            FontHelper.sf_l.drawStringWithShadow(mod.getName(), sr.getScaledWidth() - mod.getSlideTTF() - 3, mheight, color);
+            FontHelper.sf_l.drawStringWithShadow(mod.getName(), scaledWidth - mod.getSlideTTF() - 3, mheight, color);
 
             count++;
 

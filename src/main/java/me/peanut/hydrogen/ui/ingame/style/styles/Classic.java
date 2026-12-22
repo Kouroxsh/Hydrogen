@@ -16,8 +16,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import java.awt.*;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Comparator;
-import java.util.Iterator;
+import java.util.List;
 
 /**
  * Created by peanut on 18/01/2022
@@ -42,47 +41,6 @@ public class Classic implements Style {
         }
     }
 
-    public static synchronized void classicArrayThread() {
-        new Thread(() -> {
-            while (true) {
-                try {
-                    if (!ReflectionUtil.running.getBoolean(mc)) {
-                        break;
-                    }
-                    long listDelay = (long) Hydrogen.getClient().settingsManager.getSettingByName("List Delay").getValue();
-                    Thread.sleep(listDelay);
-
-                    Iterator<Module> iterator = Hydrogen.getClient().moduleManager.getModules().iterator();
-
-                    while (iterator.hasNext()) {
-                        Module mod = iterator.next();
-                        if (mod.isEnabled()) {
-                            if (mod.getSlideMC() < Minecraft.getMinecraft().fontRendererObj.getStringWidth(mod.getName())) {
-                                mod.setSlideMC(mod.getSlideMC() + 1);
-                            }
-
-                        } else if (mod.getSlideMC() != 0 && !mod.isEnabled()) {
-                            if (mod.getSlideMC() > 0) {
-                                mod.setSlideMC(mod.getSlideMC() - 1);
-                            }
-
-                        }
-                    }
-                } catch (Exception ignored) {
-                }
-            }
-        },"smooth array minecraft font").start();
-    }
-
-    public static void sortModules() {
-        boolean lengthSort = Hydrogen.getClient().settingsManager.getSettingByName("Sorting").getMode().equalsIgnoreCase("Length");
-        if(lengthSort) {
-            Hydrogen.getClient().moduleManager.getModules().sort((m1, m2) -> Integer.compare(Minecraft.getMinecraft().fontRendererObj.getStringWidth(m2.getName()), Minecraft.getMinecraft().fontRendererObj.getStringWidth(m1.getName())));
-        } else {
-            Hydrogen.getClient().moduleManager.getModules().sort(Comparator.comparing(Module::getName));
-        }
-    }
-
     @Override
     public void drawArrayList() {
         int count = 0;
@@ -90,13 +48,16 @@ public class Classic implements Style {
         float rbsaturation = (float) Hydrogen.getClient().settingsManager.getSettingByName("Rb. Saturation").getValue();
         float rbcolorcount = (float) Hydrogen.getClient().settingsManager.getSettingByName("Rb. Color Count").getValue();
 
-        for (int i = 0; i < Hydrogen.getClient().moduleManager.getEnabledMods().size(); i++) {
-            ScaledResolution sr = new ScaledResolution(Minecraft.getMinecraft());
-            Module mod = Hydrogen.getClient().moduleManager.getEnabledMods().get(i);
+        ArrayList listModule = Hydrogen.getClient().moduleManager.getModule(ArrayList.class);
+        List<Module> enabledMods = listModule.layout.update(mc.fontRendererObj, false);
+        ScaledResolution sr = new ScaledResolution(mc);
+        String colorMode = Hydrogen.getClient().settingsManager.getSettingByName(listModule, "List Color").getMode();
+        boolean background = Hydrogen.getClient().settingsManager.getSettingByName(listModule, "Background").isEnabled();
+        for (int i = 0; i < enabledMods.size(); i++) {
+            Module mod = enabledMods.get(i);
             int mheight = count * 11 + i + 3;
-            Color rainbow = ColorUtil.getRainbowColor(rbdelay, rbsaturation, 1, (long) (count * rbcolorcount));
             Color color = Color.WHITE;
-            switch (Hydrogen.getClient().settingsManager.getSettingByName("List Color").getMode()) {
+            switch (colorMode) {
                 case "White":
                     color = Color.WHITE;
                     break;
@@ -104,11 +65,10 @@ public class Classic implements Style {
                     color = mod.getColor();
                     break;
                 case "Rainbow":
-                    color = rainbow;
+                    color = ColorUtil.getRainbowColor(rbdelay, rbsaturation, 1, (long) (count * rbcolorcount));
                     break;
             }
-            ArrayList arrayList = Hydrogen.getClient().moduleManager.getModule(ArrayList.class);
-            if(Hydrogen.getClient().settingsManager.getSettingByName(arrayList, "Background").isEnabled()) {
+            if (background) {
                 Gui.drawRect(sr.getScaledWidth() - mod.getSlideMC() - 6, 13 + i * 12, sr.getScaledWidth(), i * 12 + 1, Integer.MIN_VALUE);
             }
 

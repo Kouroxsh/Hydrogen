@@ -18,7 +18,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import java.awt.*;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Comparator;
+import java.util.List;
 
 
 /**
@@ -48,19 +48,21 @@ public class Tephra implements Style {
     @Override
     public void drawArrayList() {
         int count = 0;
-        Module arrayList = Hydrogen.getClient().moduleManager.getModule(ArrayList.class);
+        ArrayList arrayList = Hydrogen.getClient().moduleManager.getModule(ArrayList.class);
         float rbdelay = (float) Hydrogen.getClient().settingsManager.getSettingByName("Rb. Delay").getValue();
         float rbsaturation = (float) Hydrogen.getClient().settingsManager.getSettingByName("Rb. Saturation").getValue();
         float rbcolorcount = (float) Hydrogen.getClient().settingsManager.getSettingByName("Rb. Color Count").getValue();
         boolean background = Hydrogen.getClient().settingsManager.getSettingByName(arrayList, "Background").isEnabled();
+        String colorMode = Hydrogen.getClient().settingsManager.getSettingByName(arrayList, "List Color").getMode();
+        boolean watermark = Hydrogen.getClient().moduleManager.getModule(Watermark.class).isEnabled();
 
-        for (int i = 0; i < Hydrogen.getClient().moduleManager.getEnabledMods().size(); i++) {
-            Module mod = Hydrogen.getClient().moduleManager.getEnabledMods().get(i);
-            int mwidth = 2 + mod.getSlideMC() - (Minecraft.getMinecraft()).fontRendererObj.getStringWidth(mod.getName()) + 4;
+        List<Module> enabledMods = arrayList.layout.update(mc.fontRendererObj, false);
+        for (int i = 0; i < enabledMods.size(); i++) {
+            Module mod = enabledMods.get(i);
+            int mwidth = 2 + mod.getSlideMC() - arrayList.layout.width(mod) + 4;
             int mheight = count * 11 + i + 3;
-            Color rainbow = ColorUtil.getRainbowColor(rbdelay, rbsaturation, 1, (long) (count * rbcolorcount));
             Color color = Color.WHITE;
-            switch (Hydrogen.getClient().settingsManager.getSettingByName("List Color").getMode()) {
+            switch (colorMode) {
                 case "White":
                     color = Color.WHITE;
                     break;
@@ -68,20 +70,20 @@ public class Tephra implements Style {
                     color = mod.getColor();
                     break;
                 case "Rainbow":
-                    color = rainbow;
+                    color = ColorUtil.getRainbowColor(rbdelay, rbsaturation, 1, (long) (count * rbcolorcount));
                     break;
             }
 
-            if(Hydrogen.getClient().moduleManager.getModule(Watermark.class).isEnabled()) {
+            if (watermark) {
                 if(background) {
-                    RenderUtil.rect(mod.getSlideMC() - (Minecraft.getMinecraft()).fontRendererObj.getStringWidth(mod.getName()) + 3, 11 + i * 12, mod.getSlideMC() + 8, i * 12 + 23, Integer.MIN_VALUE);
-                    Gui.drawRect(mod.getSlideMC() - (Minecraft.getMinecraft()).fontRendererObj.getStringWidth(mod.getName()) + 3, 11 + i * 12, 0, i * 12 + 23, (color.getRGB() & 0x00FFFFFF) | 0x99000000);
+                    RenderUtil.rect(mod.getSlideMC() - arrayList.layout.width(mod) + 3, 11 + i * 12, mod.getSlideMC() + 8, i * 12 + 23, Integer.MIN_VALUE);
+                    Gui.drawRect(mod.getSlideMC() - arrayList.layout.width(mod) + 3, 11 + i * 12, 0, i * 12 + 23, (color.getRGB() & 0x00FFFFFF) | 0x99000000);
                 }
                 Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(mod.getName(), background ? mwidth : mwidth - 4, mheight + 10, color.getRGB());
             } else {
                 if(background) {
-                    RenderUtil.rect(mod.getSlideMC() - (Minecraft.getMinecraft()).fontRendererObj.getStringWidth(mod.getName()) + 3, i * 12, mod.getSlideMC() + 8, i * 12 + 12, Integer.MIN_VALUE);
-                    RenderUtil.rect(mod.getSlideMC() - (Minecraft.getMinecraft()).fontRendererObj.getStringWidth(mod.getName()) + 3, i * 12, 0, i * 12 + 12, (color.getRGB() & 0x00FFFFFF) | 0x99000000);
+                    RenderUtil.rect(mod.getSlideMC() - arrayList.layout.width(mod) + 3, i * 12, mod.getSlideMC() + 8, i * 12 + 12, Integer.MIN_VALUE);
+                    RenderUtil.rect(mod.getSlideMC() - arrayList.layout.width(mod) + 3, i * 12, 0, i * 12 + 12, (color.getRGB() & 0x00FFFFFF) | 0x99000000);
                 }
                 Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(mod.getName(), background ? mwidth : mwidth - 4, mheight, color.getRGB());
             }

@@ -8,4 +8,6 @@ public interface IMixinMinecraft {
 
     void setSession(Session session);
 
+    boolean hydrogen$repeatAttackClick();
+
 }

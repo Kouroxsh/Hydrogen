@@ -4,6 +4,7 @@ import com.darkmagician6.eventapi.EventManager;
 import com.darkmagician6.eventapi.types.EventType;
 import me.peanut.hydrogen.Hydrogen;
 import me.peanut.hydrogen.events.EventMotionUpdate;
+import me.peanut.hydrogen.events.EventMovementInput;
 import me.peanut.hydrogen.events.EventPreMotion;
 import me.peanut.hydrogen.events.EventSafeWalk;
 import me.peanut.hydrogen.events.EventUpdate;
@@ -184,6 +185,15 @@ public abstract class MixinEntityPlayerSP extends MixinAbstractClientPlayer {
         if(!Hydrogen.getClient().panic) {
             EventUpdate event = new EventUpdate();
             EventManager.call(event);
+        }
+    }
+
+    @Inject(method = "onLivingUpdate", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/util/MovementInput;updatePlayerMoveState()V", shift = At.Shift.AFTER))
+    private void updateMovementInput(CallbackInfo ci) {
+        Hydrogen client = Hydrogen.getClient();
+        if (client != null && !client.panic) {
+            EventManager.call(new EventMovementInput((EntityPlayerSP) (Object) this, movementInput));
         }
     }
 

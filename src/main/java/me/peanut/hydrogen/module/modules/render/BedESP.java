@@ -26,6 +26,9 @@ public class BedESP extends Module {
     @EventTarget
     public void onRender(EventRender3D e) {
         BlockPos blockPos = BedAura.pos;
+        if (blockPos == null || mc.theWorld == null) {
+            return;
+        }
         double x = blockPos.getX() - Minecraft.getMinecraft().getRenderManager().renderPosX;
         double y = blockPos.getY() - Minecraft.getMinecraft().getRenderManager().renderPosY;
         double z = blockPos.getZ() - Minecraft.getMinecraft().getRenderManager().renderPosZ;

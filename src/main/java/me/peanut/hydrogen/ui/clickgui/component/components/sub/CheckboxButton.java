@@ -61,9 +61,9 @@ public class CheckboxButton extends Component {
 	
 	@Override
 	public void updateComponent(int mouseX, int mouseY) {
-		this.hovered = isMouseOnButton(mouseX, mouseY);
 		this.y = parent.parent.getY() + offset;
 		this.x = parent.parent.getX();
+		this.hovered = isMouseOnButton(mouseX, mouseY);
 	}
 	
 	@Override
@@ -74,6 +74,6 @@ public class CheckboxButton extends Component {
 	}
 	
 	public boolean isMouseOnButton(int x, int y) {
-		return x > this.x && x < this.x + 88 && y > this.y && y < this.y + 12;
+		return x >= this.x && x < this.x + parent.parent.getWidth() && y >= this.y && y < this.y + 12;
 	}
 }

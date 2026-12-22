@@ -6,137 +6,130 @@ import me.peanut.hydrogen.module.Category;
 import me.peanut.hydrogen.module.Info;
 import me.peanut.hydrogen.module.Module;
 import me.peanut.hydrogen.settings.Setting;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockSnow;
-import net.minecraft.client.Minecraft;
-import net.minecraft.entity.Entity;
+import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.item.ItemBlock;
-import net.minecraft.util.*;
-import org.lwjgl.input.Keyboard;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.BlockPos;
+import net.minecraft.util.EnumFacing;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.Vec3;
 
-/**
- * @author kambing
- * on 10/10/2022
- */
-@Info(name = "BlockClutch", category = Category.Movement, description = "Block clutches you")
-public class BlockClutch extends Module
-{
-    //TODO: add hold mode
+@Info(name = "BlockClutch", category = Category.Movement, description = "Places a block below you when falling")
+public class BlockClutch extends Module {
+
+    private static final EnumFacing[] SUPPORT_SIDES = {
+            EnumFacing.DOWN, EnumFacing.NORTH, EnumFacing.SOUTH, EnumFacing.WEST, EnumFacing.EAST
+    };
+    private final Setting range = new Setting("Range", this, 4, 0, 10, true);
+    private final Setting autoSwitch = new Setting("Auto Switch", this, true);
+
     public BlockClutch() {
-        addSetting(new Setting("Range", this, 4, 0, 10, false));
-        addSetting(new Setting("Auto Switch", this, true));
-
+        addSetting(range);
+        addSetting(autoSwitch);
     }
 
     @EventTarget
-    public void onUpdate(EventUpdate e) {
-        this.placeBlock((int) h2.settingsManager.getSettingByName(this, "Range").getValue(), true);
-    }
-
-
-    public void placeBlock(final int range, final boolean place) {
-        if (this.isAirBlock(getBlock(new BlockPos(mc.thePlayer).down()))) {
+    public void onUpdate(EventUpdate event) {
+        EntityPlayerSP player = mc.thePlayer;
+        if (player == null || !player.isEntityAlive() || mc.theWorld == null || mc.playerController == null
+                || mc.currentScreen != null || !mc.inGameHasFocus || mc.getRenderViewEntity() != player
+                || player.onGround || player.motionY >= 0 || player.capabilities.isFlying || player.isInWater()
+                || player.isInLava() || player.isOnLadder() || mc.playerController.isSpectator()) {
             return;
         }
-        if (this.placeBlockSimple(new BlockPos(mc.thePlayer).down(), place)) {
+
+        BlockPos below = new BlockPos(player).down();
+        if (!isReplaceable(below)) {
             return;
         }
-        int dist = 0;
-        while (dist <= range) {
-            for (int blockDist = 0; dist != blockDist; ++blockDist) {
-                for (int x = blockDist; x >= 0; --x) {
-                    final int z = blockDist - x;
-                    final int y = dist - blockDist;
-                    if (this.placeBlockSimple(new BlockPos(mc.thePlayer).down(y).north(x).west(z), place)) {
-                        return;
-                    }
-                    if (this.placeBlockSimple(new BlockPos(mc.thePlayer).down(y).north(x).west(-z), place)) {
-                        return;
-                    }
-                    if (this.placeBlockSimple(new BlockPos(mc.thePlayer).down(y).north(-x).west(z), place)) {
-                        return;
-                    }
-                    if (this.placeBlockSimple(new BlockPos(mc.thePlayer).down(y).north(-x).west(-z), place)) {
+
+        int originalSlot = player.inventory.currentItem;
+        int blockSlot = findBlockSlot(player, originalSlot);
+        if (blockSlot < 0) {
+            return;
+        }
+
+        Vec3 eyes = player.getPositionEyes(1.0F);
+        ItemStack stack = player.inventory.getStackInSlot(blockSlot);
+        int searchRange = (int) range.getValue();
+        for (int distance = 0; distance <= searchRange; distance++) {
+            for (int depth = 0; depth <= distance; depth++) {
+                int horizontal = distance - depth;
+                for (int x = -horizontal; x <= horizontal; x++) {
+                    int z = horizontal - Math.abs(x);
+                    if (tryPlace(player, below.add(x, -depth, z), eyes, stack, blockSlot, originalSlot)
+                            || (z != 0 && tryPlace(player, below.add(x, -depth, -z), eyes, stack, blockSlot, originalSlot))) {
                         return;
                     }
                 }
             }
-            ++dist;
         }
     }
 
-    public boolean isAirBlock(final Block block) {
-        return !block.getMaterial().isReplaceable() || (block instanceof BlockSnow && !(block.getBlockBoundsMaxY() <= 0.125));
-    }
-
-    public boolean placeBlockSimple(final BlockPos pos, final boolean place) {
-        if (!this.doesSlotHaveBlocks(mc.thePlayer.inventory.currentItem) && h2.settingsManager.getSettingByName(this,"Auto Switch").isEnabled()) {
-            mc.thePlayer.inventory.currentItem = this.getFirstHotBarSlotWithBlocks();
+    private boolean tryPlace(EntityPlayerSP player, BlockPos target, Vec3 eyes, ItemStack stack, int slot, int previousSlot) {
+        if (!isReplaceable(target)) {
+            return false;
         }
-        final Minecraft mc = Minecraft.getMinecraft();
-        final Entity entity = mc.getRenderViewEntity();
-        final double d0 = entity.posX;
-        final double d2 = entity.posY;
-        final double d3 = entity.posZ;
-        final Vec3 eyesPos = new Vec3(d0, d2 + mc.thePlayer.getEyeHeight(), d3);
-        for (final EnumFacing side : EnumFacing.values()) {
-            if (!side.equals(EnumFacing.UP)) {
-                if (!side.equals(EnumFacing.DOWN) || Keyboard.isKeyDown(mc.gameSettings.keyBindJump.getKeyCode())) {
-                    final BlockPos neighbor = pos.offset(side);
-                    final EnumFacing side2 = side.getOpposite();
-                    if (getBlock(neighbor).canCollideCheck(mc.theWorld.getBlockState(neighbor), false)) {
-                        final Vec3 hitVec = new Vec3(neighbor).addVector(0.5, 0.5, 0.5).add(new Vec3(side2.getDirectionVec()));
-                        if (eyesPos.squareDistanceTo(hitVec) <= 36.0) {
-                            final float[] angles = this.getRotations(neighbor, side2);
-                            mc.getRenderViewEntity().rotationYaw = angles[0];
-                            mc.getRenderViewEntity().rotationPitch = angles[1];
-                            if (place) {
-                                mc.thePlayer.rotationYaw = angles[0];
-                                mc.thePlayer.rotationPitch = angles[1];
-                                mc.playerController.onPlayerRightClick(mc.thePlayer, mc.theWorld, mc.thePlayer.getCurrentEquippedItem(), neighbor, side2, hitVec);
-                                mc.thePlayer.swingItem();
-                            }
-                            return true;
-                        }
-                    }
+
+        ItemBlock item = (ItemBlock) stack.getItem();
+        double reach = mc.playerController.getBlockReachDistance();
+        for (EnumFacing direction : SUPPORT_SIDES) {
+            BlockPos neighbor = target.offset(direction);
+            EnumFacing face = direction.getOpposite();
+            if (!mc.theWorld.isBlockLoaded(neighbor) || isReplaceable(neighbor)
+                    || !item.canPlaceBlockOnSide(mc.theWorld, neighbor, face, player, stack)) {
+                continue;
+            }
+
+            Vec3 insideFace = new Vec3(neighbor).addVector(
+                    0.5 + face.getFrontOffsetX() * 0.499,
+                    0.5 + face.getFrontOffsetY() * 0.499,
+                    0.5 + face.getFrontOffsetZ() * 0.499);
+            if (eyes.squareDistanceTo(insideFace) > reach * reach) {
+                continue;
+            }
+            MovingObjectPosition hit = mc.theWorld.rayTraceBlocks(eyes, insideFace);
+            if (hit == null || hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK
+                    || !neighbor.equals(hit.getBlockPos()) || hit.sideHit != face) {
+                continue;
+            }
+
+            player.inventory.currentItem = slot;
+            boolean placed = false;
+            try {
+                placed = mc.playerController.onPlayerRightClick(player, mc.theWorld, stack, neighbor, face, hit.hitVec);
+            } finally {
+                if (!placed) {
+                    player.inventory.currentItem = previousSlot;
                 }
+            }
+            if (placed) {
+                player.swingItem();
+                return true;
             }
         }
         return false;
     }
 
-    public static Block getBlock(final BlockPos pos) {
-        return Minecraft.getMinecraft().theWorld.getBlockState(pos).getBlock();
+    private boolean isReplaceable(BlockPos pos) {
+        return mc.theWorld.isBlockLoaded(pos) && mc.theWorld.getBlockState(pos).getBlock().isReplaceable(mc.theWorld, pos);
     }
 
-    public float[] getRotations(final BlockPos block, final EnumFacing face) {
-        final Entity entity = mc.getRenderViewEntity();
-        final double posX = entity.posX;
-        final double posY = entity.posY;
-        final double posZ = entity.posZ;
-        final double x = block.getX() + 0.5 - posX + face.getFrontOffsetX() / 2.0;
-        final double z = block.getZ() + 0.5 - posZ + face.getFrontOffsetZ() / 2.0;
-        final double y = block.getY() + 0.5;
-        final double d1 = posY + mc.thePlayer.getEyeHeight() - y;
-        final double d2 = MathHelper.sqrt_double(x * x + z * z);
-        float yaw = (float)(Math.atan2(z, x) * 180.0 / 3.141592653589793) - 90.0f;
-        final float pitch = (float)(Math.atan2(d1, d2) * 180.0 / 3.141592653589793);
-        if (yaw < 0.0f) {
-            yaw += 360.0f;
+    private int findBlockSlot(EntityPlayerSP player, int currentSlot) {
+        if (hasBlocks(player.inventory.getStackInSlot(currentSlot))) {
+            return currentSlot;
         }
-        return new float[] { yaw, pitch };
-    }
-
-    public int getFirstHotBarSlotWithBlocks() {
-        for (int i = 0; i < 9; ++i) {
-            if (mc.thePlayer.inventory.getStackInSlot(i) != null && mc.thePlayer.inventory.getStackInSlot(i).getItem() instanceof ItemBlock) {
-                return i;
+        if (autoSwitch.isEnabled()) {
+            for (int slot = 0; slot < 9; slot++) {
+                if (hasBlocks(player.inventory.getStackInSlot(slot))) {
+                    return slot;
+                }
             }
         }
-        return 0;
-    }
-    public boolean doesSlotHaveBlocks(final int slotToCheck) {
-        return mc.thePlayer.inventory.getStackInSlot(slotToCheck) != null && mc.thePlayer.inventory.getStackInSlot(slotToCheck).getItem() instanceof ItemBlock && mc.thePlayer.inventory.getStackInSlot(slotToCheck).stackSize > 0;
+        return -1;
     }
 
+    private static boolean hasBlocks(ItemStack stack) {
+        return stack != null && stack.stackSize > 0 && stack.getItem() instanceof ItemBlock;
+    }
 }

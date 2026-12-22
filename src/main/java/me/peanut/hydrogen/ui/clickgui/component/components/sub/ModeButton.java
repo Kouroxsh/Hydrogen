@@ -23,7 +23,6 @@ public class ModeButton extends Component {
 	private int y;
 	private final Module mod;
 
-	private int modeIndex;
 	
 	public ModeButton(Setting set, Button button, Module mod, int offset) {
 		this.set = set;
@@ -32,7 +31,6 @@ public class ModeButton extends Component {
 		this.x = button.parent.getX() + button.parent.getWidth();
 		this.y = button.parent.getY() + button.offset;
 		this.offset = offset;
-		this.modeIndex = 0;
 	}
 	
 	@Override
@@ -53,10 +51,10 @@ public class ModeButton extends Component {
 
 		if(!Hydrogen.getClient().settingsManager.getSettingByName("Font Type").getMode().equalsIgnoreCase("TTF")) {
 			Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(this.hovered ? "§7" + set.getName() + " " : set.getName() + " ", (parent.parent.getX() + 7) * 1.33333333333f, (parent.parent.getY() + offset + 2) * 1.33333333333f + 2, -1);
-			Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(set.getMode(), (parent.parent.getX() + 86) * 1.33333333333f - Minecraft.getMinecraft().fontRendererObj.getStringWidth(set.getMode()), (parent.parent.getY() + offset + 2) * 1.33333333333f + 2, -1);
+			Minecraft.getMinecraft().fontRendererObj.drawStringWithShadow(set.getMode(), (parent.parent.getX() + parent.parent.getWidth() - 2) * 1.33333333333f - Minecraft.getMinecraft().fontRendererObj.getStringWidth(set.getMode()), (parent.parent.getY() + offset + 2) * 1.33333333333f + 2, -1);
 		} else {
 			FontHelper.verdana.drawStringWithShadow(this.hovered ? "§7" + set.getName() + " " : set.getName() + " ", (parent.parent.getX() + 7) * 1.33333333333f, (parent.parent.getY() + offset + 2) * 1.33333333333f, Color.white);
-			FontHelper.verdana.drawStringWithShadow(set.getMode(), (parent.parent.getX() + 86) * 1.33333333333f - FontHelper.verdana.getStringWidth(set.getMode()), (parent.parent.getY() + offset + 2) * 1.33333333333f, Color.white);
+			FontHelper.verdana.drawStringWithShadow(set.getMode(), (parent.parent.getX() + parent.parent.getWidth() - 2) * 1.33333333333f - FontHelper.verdana.getStringWidth(set.getMode()), (parent.parent.getY() + offset + 2) * 1.33333333333f, Color.white);
 		}
 
 		GL11.glPopMatrix();
@@ -66,25 +64,22 @@ public class ModeButton extends Component {
 	
 	@Override
 	public void updateComponent(int mouseX, int mouseY) {
-		this.hovered = isMouseOnButton(mouseX, mouseY);
 		this.y = parent.parent.getY() + offset;
 		this.x = parent.parent.getX();
+		this.hovered = isMouseOnButton(mouseX, mouseY);
 	}
 	
 	@Override
 	public void mouseClicked(int mouseX, int mouseY, int button) {
 		if(isMouseOnButton(mouseX, mouseY) && button == 0 && this.parent.open) {
-			int maxIndex = set.getOptions().size();
-			modeIndex++;
-
-			if(modeIndex + 1 > maxIndex) {
-				modeIndex = 0;
+			if (!set.getOptions().isEmpty()) {
+				int index = set.getOptions().indexOf(set.getMode());
+				set.setMode(set.getOptions().get((index + 1) % set.getOptions().size()));
 			}
-			set.setMode(set.getOptions().get(modeIndex));
 		}
 	}
 	
 	public boolean isMouseOnButton(int x, int y) {
-		return x > this.x && x < this.x + 88 && y > this.y && y < this.y + 12;
+		return x >= this.x && x < this.x + parent.parent.getWidth() && y >= this.y && y < this.y + 12;
 	}
 }
