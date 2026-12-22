@@ -133,17 +133,20 @@ public class MixinMinecraft implements IMixinMinecraft {
     }
 
     @Override
-    public boolean hydrogen$repeatAttackClick() {
+    public void hydrogen$repeatAttackClick() {
         Minecraft mc = (Minecraft) (Object) this;
-        if (mc.objectMouseOver == null || leftClickCounter > 0) {
-            return false;
+        if (mc.objectMouseOver == null) {
+            return;
         }
+        // A miss starts a vanilla delay for held attack. Each repeat is a separate click.
+        int manualClickDelay = leftClickCounter;
+        leftClickCounter = 0;
         hydrogen$repeatingAttack = true;
         try {
             mc.clickMouse();
-            return true;
         } finally {
             hydrogen$repeatingAttack = false;
+            leftClickCounter = manualClickDelay;
         }
     }
 

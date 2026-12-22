@@ -6,12 +6,10 @@ import me.peanut.hydrogen.injection.interfaces.IMixinMinecraft;
 import me.peanut.hydrogen.module.Category;
 import me.peanut.hydrogen.module.Info;
 import me.peanut.hydrogen.module.Module;
-import me.peanut.hydrogen.module.modules.player.NoSwing;
 import me.peanut.hydrogen.settings.Setting;
 import me.peanut.hydrogen.utils.TimeUtils;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.util.MathHelper;
-import net.minecraft.util.MovingObjectPosition;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -57,13 +55,8 @@ public class AutoClicker extends Module {
         }
 
         long now = TimeUtils.getCurrentMS();
-        if (handlesLeftClick() && mc.gameSettings.keyBindAttack.isKeyDown() && now >= nextLeftClick) {
-            MovingObjectPosition hit = mc.objectMouseOver;
-            boolean clicked = ((IMixinMinecraft) mc).hydrogen$repeatAttackClick();
-            if (!clicked && !mc.thePlayer.isSwingInProgress
-                    && (hit == null || hit.typeOfHit == MovingObjectPosition.MovingObjectType.MISS)) {
-                swingInAir();
-            }
+        if (handlesLeftClick() && now >= nextLeftClick && GameSettings.isKeyDown(mc.gameSettings.keyBindAttack)) {
+            ((IMixinMinecraft) mc).hydrogen$repeatAttackClick();
             nextLeftClick = now + clickInterval();
         }
 
@@ -73,15 +66,6 @@ public class AutoClicker extends Module {
                 && GameSettings.isKeyDown(mc.gameSettings.keyBindUseItem)) {
             mc.rightClickMouse();
             nextRightClick = now + clickInterval();
-        }
-    }
-
-    private void swingInAir() {
-        Module noSwing = h2.moduleManager.getModule(NoSwing.class);
-        if (noSwing == null || !noSwing.isEnabled()) {
-            // Keep the empty swing visible during Minecraft's miss cooldown.
-            mc.thePlayer.swingProgressInt = -1;
-            mc.thePlayer.isSwingInProgress = true;
         }
     }
 
